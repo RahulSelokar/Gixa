@@ -41,11 +41,15 @@ class CourseSelectionBottomSheet {
     final controller = Get.find<SubscriptionController>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Fetch available courses from the dedicated available-courses API
-    controller.fetchAvailableCoursesForSheet(forceRefresh: true);
+    final isSheetLoading = true.obs;
 
-    // Fetch initial price including default/locked courses
-    controller.updateCourseSelectionPrice(plan.id);
+    // Fetch both APIs in parallel and wait for both before showing details
+    Future.wait([
+      controller.fetchAvailableCoursesForSheet(forceRefresh: true),
+      controller.updateCourseSelectionPrice(plan.id),
+    ]).whenComplete(() {
+      isSheetLoading.value = false;
+    });
 
     await showModalBottomSheet(
       context: context,
@@ -119,8 +123,8 @@ class CourseSelectionBottomSheet {
               // Course list
               Expanded(
                 child: Obx(() {
-                  if (controller.isAvailableCoursesLoading.value &&
-                      controller.availableCourses.isEmpty) {
+                  if (isSheetLoading.value ||
+                      controller.isAvailableCoursesLoading.value) {
                     return const Center(
                       child: CircularProgressIndicator(color: orange),
                     );
@@ -235,6 +239,10 @@ class CourseSelectionBottomSheet {
 
               // Continue button
               Obx(() {
+                if (isSheetLoading.value) {
+                  return const SizedBox.shrink();
+                }
+
                 final selectedAddonCourses = controller.selectedCourses
                     .where((id) => !controller.lockedCourses.contains(id))
                     .toList();
@@ -272,11 +280,16 @@ class CourseSelectionBottomSheet {
 
                 return GradientButton(
                   label: isEnabled ? 'Pay ₹$displayAmount' : 'Select a Course',
-                  isLoading: false,
+                  isLoading: controller.isCreatingOrder.value,
                   onTap: isEnabled
                       ? () async {
-                          await controller.createOrderAndPay(plan.id, isAddonOnly: isAddonOnly);
-                          Get.back();
+                          final ok = await controller.createOrderAndPay(
+                            plan.id,
+                            isAddonOnly: isAddonOnly,
+                          );
+                          if (ok) {
+                            Get.back();
+                          }
                         }
                       : null,
                   enabled: isEnabled,

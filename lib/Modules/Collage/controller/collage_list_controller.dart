@@ -529,7 +529,9 @@ class CollegeListController extends GetxController {
     search = searchValue ?? search;
     city = _clean(cityValue);
     updateState(stateValue);
-    courseLevel = courseLevelValue == 'UG' ? 'UG' : null;
+    courseLevel = (courseLevelValue == 'UG' || courseLevelValue == 'PG')
+        ? courseLevelValue
+        : null;
     courseName = _clean(courseNameValue);
     customCourseName = _clean(customCourseNameValue);
     instituteTypes

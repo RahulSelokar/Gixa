@@ -120,7 +120,11 @@ class CollegeCutoffController extends GetxController {
       final isCourseUG = _isCourseRecordUG(record);
       if (isUGUser == isCourseUG) {
         final name = record.courseName.trim();
-        if (name.isNotEmpty) {
+        final lowerName = name.toLowerCase();
+        // Skip quota labels (e.g. "State Quota") mistakenly returned in course_name
+        if (name.isNotEmpty &&
+            lowerName != 'state quota' &&
+            !lowerName.contains('quota')) {
           names.add(name);
         }
       }

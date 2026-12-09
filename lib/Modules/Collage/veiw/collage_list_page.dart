@@ -214,17 +214,18 @@ class _CollegeListPageState extends State<CollegeListPage> {
           : '',
     );
 
+    final profileController = Get.find<ProfileController>();
+    final isPgUser = profileController.isPGUser;
+    final userCourseLevelStr = isPgUser ? 'PG' : 'UG';
+
     final courseOptions = _buildPriorityCourseItems([
-      ...controller.ugCourseOptions,
+      ...(isPgUser ? controller.pgCourseOptions : controller.ugCourseOptions),
       'Other',
     ], keepOtherLast: true);
 
     String? state = controller.state;
     String? city = controller.city;
     String? mccState = controller.selectedMccState.value;
-    final profileController = Get.find<ProfileController>();
-    final isPgUser = profileController.isPGUser;
-    final userCourseLevelStr = isPgUser ? 'PG' : 'UG';
 
     String? courseName =
         controller.courseName == 'Other' ||
