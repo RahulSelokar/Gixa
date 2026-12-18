@@ -524,9 +524,34 @@ Generating your AI college prediction...
       final List rawSelectedCourses = responseMap['selected_courses'] ?? [];
 
       if (rawSelectedCourses.isNotEmpty) {
+        final masterCourses = [
+          ...profileController.pgCourseList,
+          ...profileController.ugCourseList,
+          ...courseList,
+        ];
+
         final fetchedSelectedCourses = rawSelectedCourses
             .whereType<Map<String, dynamic>>()
-            .map((e) => CourseModel.fromJson(e))
+            .map((e) {
+              final parsed = CourseModel.fromJson(e);
+              if (parsed.specialties.isEmpty) {
+                final match = masterCourses.firstWhereOrNull(
+                  (c) =>
+                      c.id == parsed.id ||
+                      c.name.trim().toLowerCase() ==
+                          parsed.name.trim().toLowerCase(),
+                );
+                if (match != null && match.specialties.isNotEmpty) {
+                  return CourseModel(
+                    id: parsed.id,
+                    name: parsed.name,
+                    category: parsed.category,
+                    specialties: match.specialties,
+                  );
+                }
+              }
+              return parsed;
+            })
             .toList();
 
         if (fetchedSelectedCourses.isNotEmpty) {
