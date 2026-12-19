@@ -23,6 +23,8 @@ import '../view/ai_prediction_result_view.dart';
 import 'package:Gixa/common/widgets/app_snackbar.dart';
 
 class PredictionController extends GetxController {
+  String _lastProfilePrimaryState = '';
+
   /// Syncs PredictionController fields with ProfileController's latest profile
   void syncWithProfile(dynamic profileController, {bool forceReset = false}) {
     final p = profileController.profile.value;
@@ -30,9 +32,20 @@ class PredictionController extends GetxController {
     userAir.value = p.allIndiaRank ?? 0;
     userMarks.value = p.neetScore ?? 0;
 
-    // Default to primary state if currently unselected or forced, while keeping all states available
-    if (forceReset || selectedState.value.isEmpty || selectedState.value == "Select State") {
-      final primaryState = p.state?.trim() ?? '';
+    final primaryState = p.state?.trim() ?? '';
+    final primaryStateChanged =
+        primaryState.isNotEmpty &&
+        _lastProfilePrimaryState.isNotEmpty &&
+        _lastProfilePrimaryState.toLowerCase() != primaryState.toLowerCase();
+    if (primaryState.isNotEmpty) {
+      _lastProfilePrimaryState = primaryState;
+    }
+
+    // Default to primary state if unselected, forced, or profile primary state changed
+    if (forceReset ||
+        primaryStateChanged ||
+        selectedState.value.isEmpty ||
+        selectedState.value == "Select State") {
       selectedState.value = primaryState.isNotEmpty ? primaryState : "Select State";
     }
 
@@ -127,7 +140,19 @@ class PredictionController extends GetxController {
       orElse: () => '',
     );
     final stateData = stateCategoryMap[stateKey];
-    return stateData?.availableQuotas ?? [];
+    final quotas = stateData?.availableQuotas ?? const <String>[];
+    if (quotas.isEmpty) return [];
+
+    // Hide duplicate "IQ" / "I.Q." entry when "INSTITUTE QUOTA" is also present
+    final hasInstituteQuota = quotas.any(
+      (q) => q.trim().toUpperCase() == 'INSTITUTE QUOTA',
+    );
+    if (!hasInstituteQuota) return quotas;
+
+    return quotas.where((q) {
+      final upper = q.trim().toUpperCase();
+      return upper != 'IQ' && upper != 'I.Q' && upper != 'I.Q.';
+    }).toList();
   }
 
   Future<void> startChatBot() async {
@@ -446,8 +471,8 @@ Generating your AI college prediction...
   }) async {
     final requestId = ++_stateCategoriesRequestId;
     try {
-      // 1. Ensure stateList is populated with ALL states (loaded once, independent of course)
-      if (stateList.isEmpty) {
+      // 1. Ensure stateList is populated (refresh when forced or empty)
+      if (forceRefresh || stateList.isEmpty) {
         final allStatesResponse = await StateCategoryApiService.getStateCategories(
           showGlobalNetworkError: false,
           forceRefresh: forceRefresh,

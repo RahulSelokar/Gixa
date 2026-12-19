@@ -208,7 +208,7 @@ class _PredictionViewState extends State<PredictionView>
 
     return Scaffold(
       backgroundColor: isDark ? _bgDark : _bgLight,
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: false,
       appBar: _appBar(isDark),
       body: Stack(
         children: [
@@ -226,7 +226,7 @@ class _PredictionViewState extends State<PredictionView>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 100),
+                  const SizedBox(height: 12),
                   _rankCard(isDark),
                   const SizedBox(height: 20),
                   _sectionLabel("Basic Details"),
@@ -375,7 +375,8 @@ class _PredictionViewState extends State<PredictionView>
   // ─── AppBar ───────────────────────────────────────────────────────
   PreferredSizeWidget _appBar(bool isDark) => AppBar(
     elevation: 0,
-    backgroundColor: Colors.transparent,
+    scrolledUnderElevation: 0,
+    backgroundColor: isDark ? _bgDark : _bgLight,
     foregroundColor: isDark ? Colors.white : Colors.black87,
 
     centerTitle: true,
