@@ -5,6 +5,7 @@ import 'package:Gixa/commonmodels/state_model.dart' as master_models;
 import 'package:Gixa/services/college_api_service.dart';
 import 'package:Gixa/services/register_master_api.dart';
 import 'package:Gixa/network/app_exception.dart';
+import 'package:Gixa/common/utils/institute_type_classifier.dart';
 import 'package:Gixa/common/widgets/app_snackbar.dart';
 
 class CollegeListController extends GetxController {
@@ -365,47 +366,10 @@ class CollegeListController extends GetxController {
 
   bool _matchesSelectedInstituteTypes(College college) {
     if (instituteTypes.isEmpty) return true;
-
-    final normalizedType = _normalize(college.instituteType.name);
-    if (normalizedType.isEmpty) return false;
-
-    bool matchesGovernment() =>
-        normalizedType.contains('government') ||
-        normalizedType.contains('govt') ||
-        normalizedType.contains('public');
-
-    bool matchesDeemed() =>
-        normalizedType.contains('deemed') || normalizedType.contains('deem');
-
-    bool matchesPrivate() =>
-        normalizedType.contains('private') ||
-        normalizedType.contains('pvt') ||
-        normalizedType.contains('self finance') ||
-        normalizedType.contains('self financed') ||
-        normalizedType.contains('self financing') ||
-        normalizedType.contains('unaided') ||
-        normalizedType.contains('minority') ||
-        normalizedType.contains('trust') ||
-        normalizedType.contains('society') ||
-        (!matchesGovernment() && !matchesDeemed());
-
-    for (final selectedType in instituteTypes.map(_normalize)) {
-      switch (selectedType) {
-        case 'government':
-          if (matchesGovernment()) return true;
-          break;
-        case 'private':
-          if (matchesPrivate()) return true;
-          break;
-        case 'deemed':
-          if (matchesDeemed()) return true;
-          break;
-        default:
-          if (normalizedType.contains(selectedType)) return true;
-      }
-    }
-
-    return false;
+    return InstituteTypeClassifier.matchesAnySelectedType(
+      college.instituteType.name,
+      instituteTypes,
+    );
   }
 
   /// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

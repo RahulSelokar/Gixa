@@ -91,25 +91,52 @@ class SpecialtySelectionBottomSheet {
                         color: isDark ? Colors.white : Colors.black,
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [orange, pink],
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: controller.isCreatingOrder.value
+                              ? null
+                              : () => Get.back(),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'Skip',
+                            style: body(
+                              13,
+                              color: orange,
+                              fw: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        '${controller.selectedSpecialtyAddonIds.length} Selected',
-                        style: body(
-                          12,
-                          color: Colors.white,
-                          fw: FontWeight.w600,
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [orange, pink],
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${controller.selectedSpecialtyAddonIds.length} Selected',
+                            style: body(
+                              12,
+                              color: Colors.white,
+                              fw: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
@@ -276,7 +303,7 @@ class SpecialtySelectionBottomSheet {
 
                 return _SpecialtyGradientButton(
                   label: isEnabled ? 'Pay ₹$displayPrice' : 'Select a Specialty',
-                  isLoading: false,
+                  isLoading: controller.isCreatingOrder.value,
                   enabled: isEnabled,
                   onTap: isEnabled
                       ? () async {
@@ -290,12 +317,14 @@ class SpecialtySelectionBottomSheet {
                           }
 
                           // Process purchase for selected specialties
-                          await controller.createOrderAndPay(
+                          final ok = await controller.createOrderAndPay(
                             activePlan.id,
                             isAddonOnly: true,
                             specialtyIds: selectedIds.toList(),
                           );
-                          Get.back();
+                          if (ok) {
+                            Get.back();
+                          }
                         }
                       : null,
                 );

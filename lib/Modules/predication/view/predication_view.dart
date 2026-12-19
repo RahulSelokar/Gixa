@@ -767,38 +767,10 @@ class _PredictionViewState extends State<PredictionView>
       ),
       const SizedBox(height: 10),
       Obx(() {
-        final profileController = Get.find<ProfileController>();
-        final p = profileController.profile.value;
-        final profileCourse = p?.course?.trim() ?? '';
-        
-        final predictionCourses = p?.predictionCourses ?? [];
-        
-        final subCtrl = Get.isRegistered<SubscriptionController>()
-            ? Get.find<SubscriptionController>()
-            : Get.put(SubscriptionController());
-        final purchasedCourses = subCtrl.purchasedCourseNames;
-        
-        final Set<String> combinedCourses = {};
-        if (predictionCourses.isNotEmpty) {
-          combinedCourses.addAll(predictionCourses);
-        } else if (profileCourse.isNotEmpty) {
-          combinedCourses.add(profileCourse);
-        }
-        
-        combinedCourses.addAll(purchasedCourses);
-
-        final List<String> dropdownItems = [
-          'Select Course',
-          ...combinedCourses,
-        ];
-
-        print("🔍 [COURSE DROPDOWN DEBUG LOG]");
-        print("  - Profile Single Course: '$profileCourse'");
-        print("  - Profile Prediction Courses: $predictionCourses");
-        print("  - Purchased Course Addons: $purchasedCourses");
-        print("  - Combined User Courses: $combinedCourses (Empty? ${combinedCourses.isEmpty})");
-        print("  - Master Available Courses Fallback: ${controller.currentAvailableCourses.map((e) => e.name).toList()}");
-        print("  - Final Items in Dropdown: $dropdownItems");
+        final dropdownItems = controller.availableCourseDropdownItems;
+        final safeCourseValue = dropdownItems.contains(controller.selectedCourse.value)
+            ? controller.selectedCourse.value
+            : 'Select Course';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -806,7 +778,7 @@ class _PredictionViewState extends State<PredictionView>
             _aiDropdown(
               label: "course".tr,
               icon: Icons.school_outlined,
-              value: controller.selectedCourse.value,
+              value: safeCourseValue,
               items: dropdownItems,
               errorText: controller.courseError.value.isNotEmpty
                   ? controller.courseError.value

@@ -66,20 +66,23 @@ class MyPackagesPage extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
 
-        /// ACTIVE SUCCESS PLANS ONLY
+        /// ALL PURCHASED (ACTIVE & EXPIRED) SUCCESS PLANS
         final purchasedPlans = controller.historyList
             .where(
-              (item) =>
-                  item.paymentStatus == "SUCCESS" &&
-                  item.isActive &&
-                  !item.isExpired,
+              (item) => item.paymentStatus.trim().toUpperCase() == "SUCCESS",
             )
-            .toList();
+            .toList()
+          ..sort((a, b) {
+            final aActive = a.isActive && !a.isExpired;
+            final bActive = b.isActive && !b.isExpired;
+            if (aActive != bActive) return aActive ? -1 : 1;
+            return b.createdAt.compareTo(a.createdAt);
+          });
 
         if (purchasedPlans.isEmpty) {
           return const Center(
             child: Text(
-              "No active packages found",
+              "No packages found",
               style: TextStyle(fontSize: 16),
             ),
           );
@@ -91,6 +94,8 @@ class MyPackagesPage extends StatelessWidget {
           itemBuilder: (context, index) {
             final item = purchasedPlans[index];
             final savedAmount = _savedAmount(item);
+            final isExpired = item.isExpired || !item.isActive;
+            final statusColor = isExpired ? Colors.redAccent : Colors.green;
 
             return Container(
               margin: const EdgeInsets.only(bottom: 16),
@@ -98,6 +103,9 @@ class MyPackagesPage extends StatelessWidget {
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(22),
+                border: isExpired
+                    ? Border.all(color: Colors.redAccent.withOpacity(0.25))
+                    : null,
                 boxShadow: [
                   if (!isDark)
                     BoxShadow(
@@ -124,7 +132,7 @@ class MyPackagesPage extends StatelessWidget {
                         ),
                       ),
 
-                      _activeChip(),
+                      _statusChip(isExpired: isExpired),
                     ],
                   ),
 
@@ -133,10 +141,10 @@ class MyPackagesPage extends StatelessWidget {
                   /// FINAL PRICE
                   Text(
                     "₹${item.finalAmount}",
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: Colors.green,
+                      color: statusColor,
                     ),
                   ),
 
@@ -175,7 +183,7 @@ class MyPackagesPage extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: Colors.green.withOpacity(0.3),
+                          color: statusColor.withOpacity(0.3),
                         ),
                       ),
                       child: Row(
@@ -185,7 +193,10 @@ class MyPackagesPage extends StatelessWidget {
 
                           const Icon(Icons.arrow_forward_rounded, size: 18),
 
-                          _dateBox("Expiry", item.endDate!),
+                          _dateBox(
+                            isExpired ? "Expired On" : "Expiry",
+                            item.endDate!,
+                          ),
                         ],
                       ),
                     ),
@@ -240,18 +251,19 @@ class MyPackagesPage extends StatelessWidget {
     );
   }
 
-  /// ACTIVE CHIP
-  Widget _activeChip() {
+  /// STATUS CHIP (ACTIVE / EXPIRED)
+  Widget _statusChip({required bool isExpired}) {
+    final color = isExpired ? Colors.redAccent : Colors.green;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.green.withOpacity(0.15),
+        color: color.withOpacity(0.15),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: const Text(
-        "ACTIVE",
+      child: Text(
+        isExpired ? "EXPIRED" : "ACTIVE",
         style: TextStyle(
-          color: Colors.green,
+          color: color,
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),

@@ -94,25 +94,68 @@ class CourseSelectionBottomSheet {
                           color: isDark ? Colors.white : Colors.black,
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [orange, pink],
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextButton(
+                            onPressed: controller.isCreatingOrder.value
+                                ? null
+                                : () async {
+                                    if (isAddonOnly) {
+                                      Get.back();
+                                      return;
+                                    }
+                                    controller.selectedCourses.removeWhere(
+                                      (id) => !controller.lockedCourses.contains(id),
+                                    );
+                                    controller.selectedCourses.refresh();
+                                    final ok = await controller.createOrderAndPay(
+                                      plan.id,
+                                      isAddonOnly: false,
+                                    );
+                                    if (ok) {
+                                      Get.back();
+                                    }
+                                  },
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              'Skip',
+                              style: body(
+                                13,
+                                color: orange,
+                                fw: FontWeight.w600,
+                              ),
+                            ),
                           ),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '$count Selected',
-                          style: body(
-                            12,
-                            color: Colors.white,
-                            fw: FontWeight.w600,
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [orange, pink],
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              '$count Selected',
+                              style: body(
+                                12,
+                                color: Colors.white,
+                                fw: FontWeight.w600,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   );
@@ -246,9 +289,12 @@ class CourseSelectionBottomSheet {
                 final selectedAddonCourses = controller.selectedCourses
                     .where((id) => !controller.lockedCourses.contains(id))
                     .toList();
-                final isEnabled = isAddonOnly
+                // Extra courses are optional during base-plan purchase; only
+                // addon-only purchases require selecting at least one course.
+                final hasSelectedCourse = isAddonOnly
                     ? selectedAddonCourses.isNotEmpty
                     : controller.selectedCourses.isNotEmpty;
+                final isEnabled = isAddonOnly ? hasSelectedCourse : true;
 
                 final preview = controller.previewFor(plan.id);
                 
@@ -278,8 +324,16 @@ class CourseSelectionBottomSheet {
                   }
                 }
 
+                final buttonLabel = isAddonOnly
+                    ? (hasSelectedCourse
+                          ? 'Pay ₹$displayAmount'
+                          : 'Select a Course')
+                    : (hasSelectedCourse
+                          ? 'Pay ₹$displayAmount'
+                          : 'Skip & Pay ₹$displayAmount');
+
                 return GradientButton(
-                  label: isEnabled ? 'Pay ₹$displayAmount' : 'Select a Course',
+                  label: buttonLabel,
                   isLoading: controller.isCreatingOrder.value,
                   onTap: isEnabled
                       ? () async {

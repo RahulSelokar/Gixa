@@ -68,6 +68,7 @@ class PredictionController extends GetxController {
     if (selectedInstituteType.value.isEmpty || forceReset) {
       selectedInstituteType.value = p.instituteType ?? "Both";
     }
+    _syncInstituteTypeWithState();
     if (p.horizontals != null && p.horizontals!.isNotEmpty) {
       selectedHorizontals.clear();
 
@@ -197,9 +198,10 @@ Let's find best colleges for you 🚀
   }
 
   void askInstituteQuestion() {
+    final isMcc = effectiveState.trim().toUpperCase() == 'MCC';
     addBotMessage(
       "What type of colleges do you prefer?",
-      options: ["Government", "Private", "Both"],
+      options: ["Government", isMcc ? "Deemed" : "Private", "Both"],
       key: "institute",
     );
   }
@@ -246,6 +248,8 @@ Let's find best colleges for you 🚀
     else if (key == "institute") {
       if (answer == "Government") {
         selectedInstituteType.value = "Govt";
+      } else if (answer == "Deemed") {
+        selectedInstituteType.value = "Deemed";
       } else if (answer == "Private") {
         selectedInstituteType.value = "Pvt";
       } else {
@@ -367,18 +371,113 @@ Generating your AI college prediction...
   var courseList = <CourseModel>[].obs;
   var specialtyList = <SpecialtyModel>[].obs; // NEW
   var statewisePgCourses = <String, List<CourseModel>>{}.obs;
+  final statewiseSelectedCourses = <String, List<CourseModel>>{}.obs;
+
+  List<CourseModel>? _coursesForState(
+    Map<String, List<CourseModel>> map,
+    String stateName,
+  ) {
+    final target = stateName.trim().toLowerCase();
+    if (target.isEmpty || target == 'select state') return null;
+    for (final entry in map.entries) {
+      if (entry.key.trim().toLowerCase() == target) {
+        return entry.value;
+      }
+    }
+    return null;
+  }
 
   List<CourseModel> get currentAvailableCourses {
+    final stateName = effectiveState;
+    final stateSelected = _coursesForState(statewiseSelectedCourses, stateName);
     if (profileController.isUGUser) {
+      if (stateSelected != null && stateSelected.isNotEmpty) {
+        return stateSelected;
+      }
       return courseList; // populated with UG courses from loadMasters
     } else {
-      final stateName = effectiveState;
-      if (statewisePgCourses.containsKey(stateName) &&
-          statewisePgCourses[stateName]!.isNotEmpty) {
-        return statewisePgCourses[stateName]!;
+      final statePg = _coursesForState(statewisePgCourses, stateName);
+      if (statePg != null && statePg.isNotEmpty) {
+        return statePg;
+      }
+      if (stateSelected != null && stateSelected.isNotEmpty) {
+        return stateSelected;
       }
       return profileController.pgCourseList; // fallback
     }
+  }
+
+  static List<String> scopeCourseNamesForState({
+    required Iterable<String> userCourseNames,
+    required Iterable<String>? stateSelectedCourseNames,
+    required Iterable<String>? stateMappedCourseNames,
+    required bool isUGUser,
+  }) {
+    final cleanedUser = userCourseNames
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+    final cleanedStateSelected = (stateSelectedCourseNames ?? const <String>[])
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+    final baseCourses = cleanedStateSelected.isNotEmpty
+        ? cleanedStateSelected
+        : cleanedUser;
+
+    final cleanedStateMapped = (stateMappedCourseNames ?? const <String>[])
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+    final List<String> scoped;
+    if (!isUGUser && cleanedStateMapped.isNotEmpty) {
+      final mappedLower = cleanedStateMapped.map((e) => e.toLowerCase()).toSet();
+      scoped = baseCourses
+          .where((name) => mappedLower.contains(name.toLowerCase()))
+          .toList();
+    } else {
+      scoped = baseCourses;
+    }
+
+    final seen = <String>{};
+    final deduped = <String>[];
+    for (final name in scoped) {
+      final key = name.toLowerCase();
+      if (seen.add(key)) {
+        deduped.add(name);
+      }
+    }
+
+    return ['Select Course', ...deduped];
+  }
+
+  List<String> get availableCourseDropdownItems {
+    final p = profileController.profile.value;
+    final profileCourse = p?.course?.trim() ?? '';
+    final predictionCourses = p?.predictionCourses ?? const <String>[];
+    final purchasedCourses = subscriptionController.purchasedCourseNames;
+
+    final userCourses = <String>[
+      if (predictionCourses.isNotEmpty)
+        ...predictionCourses
+      else if (profileCourse.isNotEmpty)
+        profileCourse,
+      ...purchasedCourses,
+    ];
+
+    final stateName = effectiveState;
+    final stateSelected = _coursesForState(statewiseSelectedCourses, stateName);
+    final statePg = _coursesForState(statewisePgCourses, stateName);
+
+    return scopeCourseNamesForState(
+      userCourseNames: userCourses,
+      stateSelectedCourseNames: stateSelected?.map((c) => c.name),
+      stateMappedCourseNames: statePg?.map((c) => c.name),
+      isUGUser: profileController.isUGUser,
+    );
   }
 
   void _logPredictionRequest(Map<String, dynamic> requestBody) {
@@ -580,6 +679,10 @@ Generating your AI college prediction...
             .toList();
 
         if (fetchedSelectedCourses.isNotEmpty) {
+          if (currentState.isNotEmpty && currentState != 'Select State') {
+            statewiseSelectedCourses[currentState.toLowerCase()] =
+                fetchedSelectedCourses;
+          }
           courseList.assignAll(fetchedSelectedCourses);
         }
       }
@@ -611,6 +714,8 @@ Generating your AI college prediction...
       if (effectiveState.isNotEmpty) {
         updateCategoriesByState(effectiveState, preserveExistingCategory: true);
       }
+      _syncInstituteTypeWithState();
+      _syncCourseWithState();
     } catch (e) {
       print("❌ Failed to load statewise categories: $e");
     }
@@ -671,8 +776,36 @@ Generating your AI college prediction...
     }
   }
 
+  void _syncInstituteTypeWithState() {
+    final isMcc = effectiveState.trim().toUpperCase() == 'MCC';
+    if (isMcc && selectedInstituteType.value == 'Pvt') {
+      selectedInstituteType.value = 'Deemed';
+    } else if (!isMcc && selectedInstituteType.value == 'Deemed') {
+      selectedInstituteType.value = 'Pvt';
+    }
+  }
+
+  void _syncCourseWithState() {
+    final validItems = availableCourseDropdownItems;
+    final current = selectedCourse.value.trim();
+    if (current.isEmpty || current == 'Select Course') return;
+    final matched = validItems.firstWhereOrNull(
+      (item) => item != 'Select Course' && item.toLowerCase() == current.toLowerCase(),
+    );
+    if (matched == null) {
+      selectedCourse.value = 'Select Course';
+      selectedSpecialty.value = 'Select Specialty';
+      selectedSpecialtyId.value = null;
+      courseError.value = '';
+    } else if (matched != selectedCourse.value) {
+      selectedCourse.value = matched;
+    }
+  }
+
   void onStateChanged(String state) {
     selectedState.value = state;
+    _syncInstituteTypeWithState();
+    _syncCourseWithState();
 
     // 1. Instant Cache Hit: Immediately update categories & quotas if this state exists in memory cache
     final targetState = effectiveState.trim();
@@ -1006,13 +1139,8 @@ Generating your AI college prediction...
       print("  - Fetched UG Master Courses count: ${fetchedCourses.length}");
       print("  - Fetched UG Master Courses list: ${fetchedCourses.map((e) => e.name).toList()}");
 
-      /// Keep profile-selected course when valid; otherwise fallback to first.
-      final hasSelectedCourse = currentAvailableCourses.any(
-        (course) => course.name == selectedCourse.value,
-      );
-      if (!hasSelectedCourse) {
-        selectedCourse.value = "Select Course";
-      }
+      /// Keep profile-selected course when valid for the active state.
+      _syncCourseWithState();
     } on AppException catch (e) {
       AppSnackbar.show("Error", e.message);
     } catch (e) {

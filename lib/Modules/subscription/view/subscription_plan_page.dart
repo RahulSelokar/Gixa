@@ -145,7 +145,7 @@ class _SubscriptionPageState extends State<SubscriptionPage>
       backgroundColor: isDark
           ? const Color(0xFF0A0A0F)
           : const Color(0xFFF4F6FF),
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: false,
       appBar: _buildAppBar(isDark),
       body: Obx(() {
         if (controller.isLoading.value) {
@@ -293,7 +293,10 @@ class _SubscriptionPageState extends State<SubscriptionPage>
 
   PreferredSizeWidget _buildAppBar(bool isDark) {
     return AppBar(
-      backgroundColor: Colors.transparent,
+      backgroundColor: isDark
+          ? const Color(0xFF0A0A0F)
+          : const Color(0xFFF4F6FF),
+      scrolledUnderElevation: 0,
       elevation: 0,
       centerTitle: true,
       title: Text(
@@ -941,13 +944,33 @@ class _SubscriptionPageState extends State<SubscriptionPage>
     final stateItem = controller.availableStates.firstWhereOrNull(
       (e) => e.name.toLowerCase() == userState?.toLowerCase(),
     );
-    if (stateItem != null) {
-      final int primaryId = int.tryParse(stateItem.id?.toString() ?? '') ?? -1;
-      if (primaryId != -1 && !controller.selectedStates.contains(primaryId)) {
-        controller.selectedStates.add(primaryId);
-      }
+    final int primaryId = stateItem != null
+        ? (int.tryParse(stateItem.id.toString()) ?? -1)
+        : -1;
+    if (primaryId != -1 && !controller.selectedStates.contains(primaryId)) {
+      controller.selectedStates.add(primaryId);
     }
     controller.selectedStates.refresh();
+
+    Future<void> proceedFromStates({bool skipExtraStates = false}) async {
+      if (controller.isCreatingOrder.value) return;
+      if (skipExtraStates) {
+        controller.selectedStates.clear();
+        if (primaryId != -1) {
+          controller.selectedStates.add(primaryId);
+        }
+        controller.selectedStates.refresh();
+      }
+      if (controller.availableCourses.isNotEmpty) {
+        Get.back();
+        await CourseSelectionBottomSheet.show(context, plan);
+      } else {
+        final ok = await controller.createOrderAndPay(plan.id);
+        if (ok) {
+          Get.back();
+        }
+      }
+    }
 
     await showModalBottomSheet(
       context: context,
@@ -985,25 +1008,52 @@ class _SubscriptionPageState extends State<SubscriptionPage>
                         color: isDark ? Colors.white : Colors.black,
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [_T.orange, _T.pink],
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: controller.isCreatingOrder.value
+                              ? null
+                              : () => proceedFromStates(skipExtraStates: true),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'Skip',
+                            style: _T.body(
+                              13,
+                              color: _T.orange,
+                              fw: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        '${controller.selectedStates.length} / $maxStates',
-                        style: _T.body(
-                          12,
-                          color: Colors.white,
-                          fw: FontWeight.w600,
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [_T.orange, _T.pink],
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${controller.selectedStates.length} / $maxStates',
+                            style: _T.body(
+                              12,
+                              color: Colors.white,
+                              fw: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
@@ -1202,18 +1252,8 @@ class _SubscriptionPageState extends State<SubscriptionPage>
                 return _GradientButton(
                   label:
                       'Continue  (${controller.selectedStates.length}/$maxStates)',
-                  isLoading: false,
-                  onTap: isEnabled
-                      ? () async {
-                          if (controller.availableCourses.isNotEmpty) {
-                            Get.back();
-                            await CourseSelectionBottomSheet.show(context, plan);
-                          } else {
-                            await controller.createOrderAndPay(plan.id);
-                            Get.back();
-                          }
-                        }
-                      : null,
+                  isLoading: controller.isCreatingOrder.value,
+                  onTap: isEnabled ? () => proceedFromStates() : null,
                   enabled: isEnabled,
                 );
               }),
@@ -1259,8 +1299,8 @@ class _HeroHeader extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 10 + 3,
+      padding: const EdgeInsets.only(
+        top: 12,
         bottom: 30,
         left: 20,
         right: 20,

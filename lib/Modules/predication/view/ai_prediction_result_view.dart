@@ -5,6 +5,7 @@ import 'package:Gixa/Modules/subscription/extensions/subscription_tier_extension
 import 'package:Gixa/Modules/subscription/features/feature_names.dart';
 import 'package:Gixa/Modules/subscription/controller/subscription_controller.dart';
 import 'package:Gixa/Modules/subscription/view/subscription_plan_page.dart';
+import 'package:Gixa/common/utils/institute_type_classifier.dart';
 import 'package:Gixa/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -56,20 +57,11 @@ class _AiPredictionResultViewState extends State<AiPredictionResultView> {
       ? Get.find<SubscriptionController>()
       : Get.put(SubscriptionController());
 
-  String _normalizedInstituteType(CollegeModel college) {
-    return college.instituteType.trim().toLowerCase();
-  }
+  bool _isGovernmentCollege(CollegeModel college) =>
+      InstituteTypeClassifier.isGovernment(college.instituteType);
 
-  bool _isGovernmentCollege(CollegeModel college) {
-    final instituteType = _normalizedInstituteType(college);
-    return instituteType.contains("government") || instituteType == "govt";
-  }
-
-  bool _isPrivateBucketCollege(CollegeModel college) {
-    final instituteType = _normalizedInstituteType(college);
-    if (instituteType.isEmpty) return false;
-    return !_isGovernmentCollege(college);
-  }
+  String _instituteBucket(CollegeModel college) =>
+      InstituteTypeClassifier.bucketLabel(college.instituteType);
 
   String _instituteTypeLabel(CollegeModel college) {
     final instituteType = college.instituteType.trim();
@@ -101,23 +93,101 @@ class _AiPredictionResultViewState extends State<AiPredictionResultView> {
     }
   }
 
-  Widget _buildFilterTabs() {
-    final govtCount = widget.predictionData.collegeList
-        .where(_isGovernmentCollege)
-        .length;
-    final pvtCount = widget.predictionData.collegeList
-        .where(_isPrivateBucketCollege)
-        .length;
-    final allCount = widget.predictionData.collegeList.length;
-
+  List<Map<String, dynamic>> _buildFilterTabsData() {
     final isMcc = controller.effectiveState.toUpperCase() == 'MCC';
-    final pvtLabel = isMcc ? "Deemed" : "Private";
+    return InstituteTypeClassifier.buildPredictionTabs(
+      widget.predictionData.collegeList.map((c) => c.instituteType),
+      isMcc: isMcc,
+    );
+  }
 
-    final filterLabels = [
-      {"label": "All", "count": allCount},
-      {"label": "Government", "count": govtCount},
-      {"label": pvtLabel, "count": pvtCount},
-    ];
+  Widget _buildFilterTabs() {
+    final filterLabels = _buildFilterTabsData();
+    final isScrollable = filterLabels.length > 3;
+
+    Widget buildTabItem(Map<String, dynamic> item) {
+      final type = item["label"] as String;
+      final count = item["count"] as int;
+      final selected = selectedFilter.value == type;
+
+      final tab = GestureDetector(
+        onTap: () => selectedFilter.value = type,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: EdgeInsets.symmetric(
+            vertical: 9,
+            horizontal: isScrollable ? 12 : 4,
+          ),
+          decoration: BoxDecoration(
+            color: selected
+                ? AiPredictionResultView._indigo
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isScrollable)
+                Text(
+                  type,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: selected ? Colors.white : Colors.grey.shade500,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 10,
+                    letterSpacing: 0.2,
+                  ),
+                )
+              else
+                Flexible(
+                  child: Text(
+                    type,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: selected ? Colors.white : Colors.grey.shade500,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 10,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 4),
+              // ── Badge pill ──
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Colors.white.withOpacity(0.22)
+                      : Colors.black.withOpacity(0.07),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  count.toString(),
+                  style: TextStyle(
+                    color: selected ? Colors.white : Colors.grey.shade600,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (isScrollable) {
+        return Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: tab,
+        );
+      }
+      return Expanded(child: tab);
+    }
 
     return Obx(
       () => Padding(
@@ -128,93 +198,26 @@ class _AiPredictionResultViewState extends State<AiPredictionResultView> {
             color: Colors.black.withOpacity(0.06),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Row(
-            children: filterLabels.map((item) {
-              final type = item["label"] as String;
-              final count = item["count"] as int;
-              final selected = selectedFilter.value == type;
-
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => selectedFilter.value = type,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 9,
-                      horizontal: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AiPredictionResultView._indigo
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            type,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: selected
-                                  ? Colors.white
-                                  : Colors.grey.shade500,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 10,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        // â”€â”€ Badge pill â”€â”€
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? Colors.white.withOpacity(0.22)
-                                : Colors.black.withOpacity(0.07),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            count.toString(),
-                            style: TextStyle(
-                              color: selected
-                                  ? Colors.white
-                                  : Colors.grey.shade600,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+          child: isScrollable
+              ? SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: filterLabels.map(buildTabItem).toList(),
                   ),
+                )
+              : Row(
+                  children: filterLabels.map(buildTabItem).toList(),
                 ),
-              );
-            }).toList(),
-          ),
         ),
       ),
     );
   }
 
-  // â”€â”€â”€ Main Build â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── Main Build ───────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final govtColleges = widget.predictionData.collegeList
-        .where(_isGovernmentCollege)
-        .toList();
-    final privateColleges = widget.predictionData.collegeList
-        .where(_isPrivateBucketCollege)
-        .toList();
 
     return Scaffold(
       backgroundColor: isDark
@@ -279,7 +282,7 @@ class _AiPredictionResultViewState extends State<AiPredictionResultView> {
             ),
           ];
         },
-        body: _buildResultSection(isDark, govtColleges, privateColleges),
+        body: _buildResultSection(isDark),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: _buildCompareButton(),
@@ -513,11 +516,7 @@ class _AiPredictionResultViewState extends State<AiPredictionResultView> {
     );
   }
 
-  Widget _buildResultSection(
-    bool isDark,
-    List<CollegeModel> govtColleges,
-    List<CollegeModel> privateColleges,
-  ) {
+  Widget _buildResultSection(bool isDark) {
     return Obx(() {
       // Use the new feature lock logic
 
@@ -525,20 +524,29 @@ class _AiPredictionResultViewState extends State<AiPredictionResultView> {
         FeatureNames.selectedStateCollegePrediction,
       );
 
-      List<CollegeModel> displayList = [];
+      final selectedType = controller.selectedInstituteType.value;
+      final List<CollegeModel> displayList;
 
-      if (controller.selectedInstituteType.value == "Govt") {
-        displayList = govtColleges;
-      } else if (controller.selectedInstituteType.value == "Pvt") {
-        displayList = privateColleges;
-      } else if (selectedFilter.value == "Government") {
-        displayList = govtColleges;
-      } else if (selectedFilter.value == "Private" || selectedFilter.value == "Deemed") {
-        displayList = privateColleges;
-      } else {
+      if (selectedType == "Govt") {
+        displayList = widget.predictionData.collegeList
+            .where((c) => _instituteBucket(c) == "Government")
+            .toList();
+      } else if (selectedType == "Pvt") {
+        displayList = widget.predictionData.collegeList
+            .where((c) => _instituteBucket(c) == "Private")
+            .toList();
+      } else if (selectedType == "Deemed") {
+        displayList = widget.predictionData.collegeList
+            .where((c) => _instituteBucket(c) == "Deemed")
+            .toList();
+      } else if (selectedFilter.value == "All") {
         displayList = List<CollegeModel>.from(
           widget.predictionData.collegeList,
         );
+      } else {
+        displayList = widget.predictionData.collegeList
+            .where((c) => _instituteBucket(c) == selectedFilter.value)
+            .toList();
       }
 
       if (displayList.isEmpty) {
