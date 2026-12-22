@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:get/get.dart';
 import 'package:Gixa/Modules/Collage/model/collage_model.dart';
 import 'package:Gixa/commonmodels/course_model.dart';
@@ -42,12 +43,19 @@ class CollegeListController extends GetxController {
   final pgCourseOptions = <String>[].obs;
   bool _hasQueuedReload = false;
   bool _queuedForceRefresh = false;
+  Timer? _searchDebounce;
 
   @override
   void onInit() {
     super.onInit();
     loadFilterStates();
     fetchColleges();
+  }
+
+  @override
+  void onClose() {
+    _searchDebounce?.cancel();
+    super.onClose();
   }
 
   String? _clean(String? value) {
@@ -88,7 +96,7 @@ class CollegeListController extends GetxController {
     return null;
   }
 
-  void resetFilters() {
+  void resetFilters({bool triggerFetch = true}) {
     search = null;
 
     city = null;
@@ -122,7 +130,9 @@ class CollegeListController extends GetxController {
 
     errorMessage.value = '';
 
-    fetchColleges(forceRefresh: true);
+    if (triggerFetch) {
+      fetchColleges(forceRefresh: true);
+    }
   }
 
   List<String> cityOptionsForState(String? stateValue) {
@@ -281,9 +291,8 @@ class CollegeListController extends GetxController {
     print('=========================================================');
   }
 
-  // Always use paginated loading, never fetch all pages at once
-  bool get _shouldForceRefreshActiveQuery =>
-      _currentFilterSnapshot().isNotEmpty;
+  // Use cached responses for active filters within ApiClient TTL
+  bool get _shouldForceRefreshActiveQuery => false;
 
   void _queueLatestFetch({bool forceRefresh = false}) {
     _hasQueuedReload = true;
@@ -514,12 +523,15 @@ class CollegeListController extends GetxController {
 
     _printFilterSnapshot('applyFilters');
     colleges.clear();
-    fetchColleges(forceRefresh: true);
+    fetchColleges();
   }
 
   void updateSearch(String value) {
     search = _clean(value);
-    fetchColleges();
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      fetchColleges();
+    });
   }
 
   Future<void> loadNextPage() async {
@@ -544,7 +556,7 @@ class CollegeListController extends GetxController {
   }
 
   Future<void> refreshList() async {
-    resetFilters();
+    resetFilters(triggerFetch: false);
 
     await fetchColleges(forceRefresh: true);
   }
