@@ -16,8 +16,34 @@ void showDocumentPreview(String url) async {
       lowerUrl.endsWith(".jpeg")) {
     Get.dialog(
       Dialog(
-        child: InteractiveViewer(
-          child: Image.network(url, fit: BoxFit.contain),
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: InteractiveViewer(
+                child: Image.network(url, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: CircleAvatar(
+                radius: 18,
+                backgroundColor: Colors.black.withOpacity(0.65),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.redAccent,
+                    size: 22,
+                  ),
+                  onPressed: () => Get.back(),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -33,11 +59,32 @@ void showDocumentPreview(String url) async {
 
     Get.dialog(
       Dialog(
-        child: SizedBox(
-          height: 500,
-          child: PDFView(
-            filePath: filePath,
-          ),
+        child: Stack(
+          children: [
+            SizedBox(
+              height: 500,
+              child: PDFView(
+                filePath: filePath,
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: CircleAvatar(
+                radius: 18,
+                backgroundColor: Colors.black.withOpacity(0.65),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.redAccent,
+                    size: 22,
+                  ),
+                  onPressed: () => Get.back(),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

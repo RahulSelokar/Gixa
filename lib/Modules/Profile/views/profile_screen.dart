@@ -1599,7 +1599,7 @@ class _ProfileHeroCard extends StatelessWidget {
   static String _genderLabel(String value) {
     if (value == 'M') return 'Male';
     if (value == 'F') return 'Female';
-    return value.trim().isEmpty ? 'Not added' : value;
+    return value.trim().isEmpty ? 'Not provided yet' : value;
   }
 }
 

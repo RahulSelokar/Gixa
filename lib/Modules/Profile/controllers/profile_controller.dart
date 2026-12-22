@@ -387,13 +387,13 @@ class ProfileController extends GetxController {
       '[ProfileController] Gender from backend: \'${p.gender}\' (normalized: \'${normalizedGender}\')',
     );
 
-    // Fallback: if gender is null/empty/unexpected, set to 'Other'
+    // Keep gender empty when unset/unexpected instead of defaulting to 'Other'
     if (normalizedGender == null ||
         normalizedGender.isEmpty ||
         !(normalizedGender == 'M' ||
             normalizedGender == 'F' ||
             normalizedGender == 'Other')) {
-      genderValue.value = 'Other';
+      genderValue.value = '';
     } else {
       genderValue.value = normalizedGender;
     }

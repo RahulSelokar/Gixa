@@ -252,11 +252,20 @@ class _NotificationCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
 
           decoration: BoxDecoration(
-            color: surfaceColor,
+            color: !isRead
+                ? NotificationPage._kPrimaryBlue.withOpacity(
+                    isDark ? 0.08 : 0.04,
+                  )
+                : surfaceColor,
 
             borderRadius: BorderRadius.circular(18),
 
-            border: Border.all(color: borderColor),
+            border: Border.all(
+              color: !isRead
+                  ? NotificationPage._kPrimaryBlue.withOpacity(0.55)
+                  : borderColor,
+              width: !isRead ? 1.3 : 1.0,
+            ),
 
             boxShadow: isDark
                 ? []
@@ -338,34 +347,75 @@ class _NotificationCard extends StatelessWidget {
 
                         const SizedBox(height: 8),
 
-                        /// 🏷 SOURCE BADGE
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-
-                          decoration: BoxDecoration(
-                            color: NotificationPage._kPrimaryBlue.withOpacity(
-                              0.08,
+                        /// 🏷 SOURCE BADGE & READ/UNREAD STATUS
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: NotificationPage._kPrimaryBlue
+                                    .withOpacity(0.08),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                notification.source.isNotEmpty
+                                    ? notification.source
+                                    : 'Admin',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: NotificationPage._kPrimaryBlue,
+                                ),
+                              ),
                             ),
-
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-
-                          child: Text(
-                            notification.source.isNotEmpty
-                                ? notification.source
-                                : 'Admin',
-
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-
-                              fontWeight: FontWeight.w600,
-
-                              color: NotificationPage._kPrimaryBlue,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: !isRead
+                                    ? NotificationPage._kPrimaryBlue
+                                          .withOpacity(0.14)
+                                    : (isDark
+                                          ? Colors.white.withOpacity(0.06)
+                                          : Colors.black.withOpacity(0.05)),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (!isRead) ...[
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: const BoxDecoration(
+                                        color: NotificationPage._kPrimaryBlue,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                  ],
+                                  Text(
+                                    !isRead ? 'Unread' : 'Read',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: !isRead
+                                          ? NotificationPage._kPrimaryBlue
+                                          : subTextColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ],
                     ),
@@ -583,31 +633,26 @@ class _NotificationCard extends StatelessWidget {
                 const SizedBox(height: 14),
               ],
 
-              // /// 📅 DATE
-              // if (notification.createdAt != null)
-              //   Row(
-              //     children: [
-              //       Icon(Icons.schedule_rounded, size: 16, color: subTextColor),
-
-              //       const SizedBox(width: 6),
-
-              //       Expanded(
-              //         child: Text(
-              //           _formatDate(notification.createdAt!),
-
-              //           style: GoogleFonts.inter(
-              //             fontSize: 12,
-
-              //             fontWeight: FontWeight.w500,
-
-              //             color: subTextColor,
-              //           ),
-              //         ),
-              //       ),
-              //     ],
-              //   ),
-
-              // const SizedBox(height: 14),
+              /// 📅 DATE & TIME
+              if (notification.createdAt != null) ...[
+                Row(
+                  children: [
+                    Icon(Icons.schedule_rounded, size: 15, color: subTextColor),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _formatDate(notification.createdAt!),
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: subTextColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
               Row(
                 children: [
                   TextButton.icon(

@@ -1,5 +1,8 @@
 import 'package:Gixa/Modules/CollageDetails/controller/collage_detail_controller.dart';
 import 'package:Gixa/Modules/CollageDetails/widgets/collage_theme.dart';
+import 'package:Gixa/Modules/subscription/controller/subscription_controller.dart';
+import 'package:Gixa/Modules/subscription/extensions/subscription_tier_extension.dart';
+import 'package:Gixa/Modules/subscription/features/feature_names.dart';
 import 'package:Gixa/common/widgets/primeum_dailog.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -69,6 +72,13 @@ class CollegeTabs extends GetView<CollegeDetailController> {
         height: 52,
         child: Obx(() {
           final tabs = _getTabs();
+          final subscriptionController =
+              Get.isRegistered<SubscriptionController>()
+                  ? Get.find<SubscriptionController>()
+                  : Get.put(SubscriptionController());
+          final isCutoffLocked = !subscriptionController.canAccessFeature(
+            FeatureNames.cutoff,
+          );
           String selectedTab = controller.selectedTabIndex.value;
 
           if (!tabs.contains(selectedTab)) {
@@ -87,10 +97,10 @@ class CollegeTabs extends GetView<CollegeDetailController> {
             itemBuilder: (context, index) {
               final label = tabs[index];
               final isSelected = selectedTab == label;
-              final isPremium = label.contains("Cutoffs");
+              final showLockIcon = label.contains("Cutoffs") && isCutoffLocked;
               return GestureDetector(
                 onTap: () {
-                  if (label == "Cutoffs 🔒") {
+                  if (showLockIcon) {
                     Future.microtask(() {
                       if (Get.isDialogOpen != true) {
                         showPremiumLockDialog(context);
@@ -125,7 +135,7 @@ class CollegeTabs extends GetView<CollegeDetailController> {
                           color: isSelected ? Colors.white : colors.textSub,
                         ),
                       ),
-                      if (isPremium) ...[
+                      if (showLockIcon) ...[
                         const SizedBox(width: 6),
                         Icon(
                           Icons.lock_outline_rounded,

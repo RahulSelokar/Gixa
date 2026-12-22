@@ -180,6 +180,14 @@ class SubscriptionController extends GetxController {
     plans.clear();
     previewMap.clear();
     couponErrorMap.clear();
+    purchasedSpecialtyNames.clear();
+    purchasedCourseNames.clear();
+    addonSpecialtyCourses.clear();
+    availableCourses.clear();
+    availableStates.clear();
+    selectedCourses.clear();
+    lockedCourses.clear();
+    selectedStates.clear();
     _plansFuture = null;
     _activePlanFuture = null;
 
@@ -188,6 +196,9 @@ class SubscriptionController extends GetxController {
         '/subscription-plans/',
         '/api/subscriptions/user/',
         '/api/payment-credentials/',
+        '/api/student/subscription/states/',
+        '/api/student/subscription/specialties/',
+        '/api/student/subscription/available-courses/',
       ],
     );
   }

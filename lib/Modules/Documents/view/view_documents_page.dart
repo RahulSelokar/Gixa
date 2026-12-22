@@ -1,4 +1,4 @@
-﻿// import 'package:Gixa/Modules/Documents/controller/view_document_controller.dart';
+// import 'package:Gixa/Modules/Documents/controller/view_document_controller.dart';
 // import 'package:Gixa/Modules/Documents/model/view_documents_model.dart';
 // import 'package:flutter/material.dart';
 // import 'package:get/get.dart';
@@ -335,7 +335,16 @@ class _ImagePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.black),
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.close_rounded, color: Colors.redAccent),
+            onPressed: () => Get.back(),
+          ),
+        ],
+      ),
       body: Center(
         child: InteractiveViewer(
           child: Image.network(url),

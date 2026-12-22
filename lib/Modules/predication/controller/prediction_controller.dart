@@ -24,6 +24,7 @@ import 'package:Gixa/common/widgets/app_snackbar.dart';
 
 class PredictionController extends GetxController {
   String _lastProfilePrimaryState = '';
+  String _lastProfileCourse = '';
 
   /// Syncs PredictionController fields with ProfileController's latest profile
   void syncWithProfile(dynamic profileController, {bool forceReset = false}) {
@@ -49,10 +50,26 @@ class PredictionController extends GetxController {
       selectedState.value = primaryState.isNotEmpty ? primaryState : "Select State";
     }
 
-    // Preserve user-selected course if already set and valid; otherwise set from profile
-    if (forceReset || selectedCourse.value.isEmpty || selectedCourse.value == "Select Course") {
-      final profileCourse = p.course?.trim() ?? '';
+    final profileCourse = p.course?.trim() ?? '';
+    final profileCourseChanged =
+        profileCourse.isNotEmpty &&
+        _lastProfileCourse.isNotEmpty &&
+        _lastProfileCourse.toLowerCase() != profileCourse.toLowerCase();
+    if (profileCourse.isNotEmpty) {
+      _lastProfileCourse = profileCourse;
+    }
+
+    // Update course if unselected, forced, or profile course changed in Admin
+    if (forceReset ||
+        profileCourseChanged ||
+        selectedCourse.value.isEmpty ||
+        selectedCourse.value == "Select Course") {
       selectedCourse.value = profileCourse.isNotEmpty ? profileCourse : "Select Course";
+      if (profileCourseChanged) {
+        selectedSpecialty.value = "Select Specialty";
+        selectedSpecialtyId.value = null;
+        statewiseSelectedCourses.clear();
+      }
     }
 
     if (selectedCategory.value.isEmpty || forceReset) {
@@ -869,7 +886,7 @@ Generating your AI college prediction...
 
     isInitializing.value = true;
     try {
-      await fetchUserProfile(forceRefresh: forceRefresh);
+      await fetchUserProfile(forceRefresh: true);
       syncWithProfile(profileController);
       
       final subCtrl = Get.isRegistered<SubscriptionController>()
@@ -878,7 +895,7 @@ Generating your AI college prediction...
       await subCtrl.loadStates();
       
       await loadMasters(forceRefresh: forceRefresh);
-      await loadStatewiseCategories(forceRefresh: forceRefresh);
+      await loadStatewiseCategories(forceRefresh: true);
     } finally {
       isInitializing.value = false;
     }
