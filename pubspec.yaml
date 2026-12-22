@@ -80,7 +80,8 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/Gixxaa_logo.png"
+  # image_path: "assets/images/Gixxaa_logo.png"
+  image_path: "assets/images/gixa_christmas_icon.jpg"
   min_sdk_android: 21
   remove_alpha_ios: true
 
