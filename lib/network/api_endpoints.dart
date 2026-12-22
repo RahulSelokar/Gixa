@@ -26,7 +26,7 @@ class ApiEndpoints {
   static const String profile = '/api/student/profile/';
 
   /// 🏫 COLLEGES
-  static const String colleges = '/api/colleges';
+  static const String colleges = '/api/colleges/';
   static const String college = '/api/college';
 
   //fav collage

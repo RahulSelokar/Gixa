@@ -25,19 +25,16 @@ class CollegeApiService {
     try {
       final response = await ApiClient.get(
         ApiEndpoints.colleges,
-        requestPolicy: RequestPolicy(forceRefresh: forceRefresh),
+        requestPolicy: RequestPolicy(
+          ttl: const Duration(minutes: 5),
+          forceRefresh: forceRefresh,
+        ),
       );
-
-      print("══════════════════════════════════════");
-      print("📥 COLLEGE LIST RAW RESPONSE TYPE: ${response.runtimeType}");
-      print("📥 COLLEGE LIST RAW RESPONSE: $response");
 
       final result = _parseCollegeSearchResponse(
         response,
         invalidMessage: "Invalid college list response",
       );
-
-      print("📚 PARSED COLLEGES COUNT: ${result.colleges.length}");
 
       return result.colleges;
     } catch (e) {
@@ -93,20 +90,16 @@ class CollegeApiService {
           if (minSeats != null) 'min_seats': minSeats,
           if (maxSeats != null) 'max_seats': maxSeats,
         },
-        requestPolicy: RequestPolicy(forceRefresh: forceRefresh),
+        requestPolicy: RequestPolicy(
+          ttl: const Duration(minutes: 5),
+          forceRefresh: forceRefresh,
+        ),
       );
-
-      print("══════════════════════════════════════");
-      print("🔍 SEARCH COLLEGE RAW RESPONSE TYPE: ${response.runtimeType}");
-      print("🔍 SEARCH COLLEGE RAW RESPONSE: $response");
 
       final result = _parseCollegeSearchResponse(
         response,
         invalidMessage: "Invalid college search response",
       );
-
-      print("🔍 SEARCH RESULT COUNT: ${result.colleges.length}");
-      print("🔍 SEARCH HAS NEXT PAGE: ${result.hasNextPage}");
 
       return result;
     } catch (e) {
