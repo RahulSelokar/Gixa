@@ -231,48 +231,52 @@ class SubscriptionApi {
 
   /// 📚 GET AVAILABLE COURSES (For Course Selection Bottom Sheet)
   static Future<List<AvailableCourse>> getAvailableCourses({
+    List<int>? stateIds,
+    int? planId,
     bool forceRefresh = false,
   }) async {
-    try {
-      final response = await ApiClient.get(
-        ApiEndpoints.subscriptionAvailableCourses,
-        requestPolicy: RequestPolicy(
-          ttl: const Duration(minutes: 5),
-          forceRefresh: forceRefresh,
-        ),
-      );
-      print("✅ [API] getAvailableCourses response: $response");
+    final queryParameters = <String, dynamic>{
+      if (stateIds != null && stateIds.isNotEmpty)
+        'state_ids': stateIds.join(','),
+      if (planId != null) 'plan_id': planId,
+    };
 
-      List rawList = [];
-      if (response is List) {
-        rawList = response;
-      } else if (response is Map) {
-        if (response['data'] is List) {
-          rawList = response['data'] as List;
-        } else if (response['data'] is Map) {
-          final dataMap = response['data'] as Map;
-          if (dataMap['courses'] is List) {
-            rawList = dataMap['courses'] as List;
-          } else if (dataMap['available_courses'] is List) {
-            rawList = dataMap['available_courses'] as List;
-          }
-        } else if (response['available_courses'] is List) {
-          rawList = response['available_courses'] as List;
-        } else if (response['courses'] is List) {
-          rawList = response['courses'] as List;
-        } else if (response['results'] is List) {
-          rawList = response['results'] as List;
+    final response = await ApiClient.get(
+      ApiEndpoints.subscriptionAvailableCourses,
+      queryParameters: queryParameters.isNotEmpty ? queryParameters : null,
+      requestPolicy: RequestPolicy(
+        ttl: const Duration(minutes: 5),
+        forceRefresh: forceRefresh,
+      ),
+    );
+    print("✅ [API] getAvailableCourses response: $response");
+
+    List rawList = [];
+    if (response is List) {
+      rawList = response;
+    } else if (response is Map) {
+      if (response['data'] is List) {
+        rawList = response['data'] as List;
+      } else if (response['data'] is Map) {
+        final dataMap = response['data'] as Map;
+        if (dataMap['courses'] is List) {
+          rawList = dataMap['courses'] as List;
+        } else if (dataMap['available_courses'] is List) {
+          rawList = dataMap['available_courses'] as List;
         }
+      } else if (response['available_courses'] is List) {
+        rawList = response['available_courses'] as List;
+      } else if (response['courses'] is List) {
+        rawList = response['courses'] as List;
+      } else if (response['results'] is List) {
+        rawList = response['results'] as List;
       }
-
-      return rawList
-          .whereType<Map<String, dynamic>>()
-          .map((c) => AvailableCourse.fromJson(c))
-          .toList();
-    } catch (e) {
-      print("❌ [API] Error fetching available courses: $e");
-      return [];
     }
+
+    return rawList
+        .whereType<Map<String, dynamic>>()
+        .map((c) => AvailableCourse.fromJson(c))
+        .toList();
   }
 }
 

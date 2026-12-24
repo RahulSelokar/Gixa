@@ -771,6 +771,16 @@ class _PredictionViewState extends State<PredictionView>
         final safeCourseValue = dropdownItems.contains(controller.selectedCourse.value)
             ? controller.selectedCourse.value
             : 'Select Course';
+        final currentStateName = controller.effectiveState.trim();
+        final noCoursesInState = dropdownItems.length <= 1 &&
+            currentStateName.isNotEmpty &&
+            currentStateName != 'Select State' &&
+            controller.statewiseSelectedCourses.containsKey(
+              currentStateName.toLowerCase(),
+            );
+        final effectiveCourseError = noCoursesInState
+            ? 'Your courses are not available in $currentStateName'
+            : controller.courseError.value;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -780,8 +790,8 @@ class _PredictionViewState extends State<PredictionView>
               icon: Icons.school_outlined,
               value: safeCourseValue,
               items: dropdownItems,
-              errorText: controller.courseError.value.isNotEmpty
-                  ? controller.courseError.value
+              errorText: effectiveCourseError.isNotEmpty
+                  ? effectiveCourseError
                   : null,
               enabled: true, // Allow user to select course
               suffixIcon: null,

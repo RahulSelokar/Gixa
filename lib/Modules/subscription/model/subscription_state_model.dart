@@ -91,7 +91,7 @@ class StateItem {
   factory StateItem.fromJson(Map<String, dynamic> json) {
     return StateItem(
       id: int.tryParse(
-              (json['id'] ?? json['state_id'])?.toString() ?? '') ??
+              (json['state_id'] ?? json['id'])?.toString() ?? '') ??
           -1,
       name: (json['name'] ?? json['state_name'])?.toString() ?? "Unknown",
       fullForm: (json['full_form'] ?? json['full_name'])?.toString(),
@@ -105,6 +105,7 @@ class AvailableCourse {
   final String courseName;
   final String courseCode;
   final double amount;
+  final List<String> availableStates;
 
   AvailableCourse({
     required this.courseId,
@@ -112,6 +113,7 @@ class AvailableCourse {
     required this.courseName,
     required this.courseCode,
     required this.amount,
+    this.availableStates = const [],
   });
 
   factory AvailableCourse.fromJson(Map<String, dynamic> json) {
@@ -120,6 +122,12 @@ class AvailableCourse {
         int.tryParse(json['course_id']?.toString() ?? '') ?? -1;
     final effectiveId = parsedId != -1 ? parsedId : parsedCourseId;
     final effectiveCourseId = parsedCourseId != -1 ? parsedCourseId : parsedId;
+    final rawStates = json['available_states'] as List?;
+    final parsedStates = rawStates
+            ?.map((e) => e?.toString().trim() ?? '')
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        const <String>[];
 
     return AvailableCourse(
       courseId: effectiveCourseId,
@@ -132,6 +140,7 @@ class AvailableCourse {
               (json['amount'] ?? json['price'] ?? json['fee'])?.toString() ??
                   '0') ??
           0.0,
+      availableStates: parsedStates,
     );
   }
 }

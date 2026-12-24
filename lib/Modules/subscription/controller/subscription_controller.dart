@@ -118,26 +118,59 @@ class SubscriptionController extends GetxController {
   }
 
   final isAvailableCoursesLoading = false.obs;
+  final availableCoursesError = ''.obs;
+  final activePlanStateIds = <int>[].obs;
 
-  Future<void> fetchAvailableCoursesForSheet({bool forceRefresh = false}) async {
+  Future<void> fetchAvailableCoursesForSheet({
+    int? planId,
+    bool isAddonOnly = false,
+    bool forceRefresh = false,
+  }) async {
     try {
       isAvailableCoursesLoading.value = true;
+      availableCoursesError.value = '';
+
+      if (isAddonOnly && selectedStates.isEmpty && activePlanStateIds.isEmpty) {
+        await loadStates();
+      }
+
+      final effectiveStateIds = selectedStates.isNotEmpty
+          ? selectedStates.toList()
+          : (isAddonOnly ? activePlanStateIds.toList() : const <int>[]);
+      final effectivePlanId = planId ?? activePlan.value?.id;
+
       final fetchedCourses = await SubscriptionApi.getAvailableCourses(
+        stateIds: effectiveStateIds,
+        planId: effectivePlanId,
         forceRefresh: forceRefresh,
       );
-      if (fetchedCourses.isNotEmpty) {
-        final profileController = Get.isRegistered<ProfileController>()
-            ? Get.find<ProfileController>()
-            : Get.put(ProfileController());
 
-        final filteredCourses = fetchedCourses.where((course) {
-          final isCourseUG = profileController.isCourseUG(course.id != -1 ? course.id : course.courseId);
-          return profileController.isUGUser == isCourseUG;
-        }).toList();
+      final profileController = Get.isRegistered<ProfileController>()
+          ? Get.find<ProfileController>()
+          : Get.put(ProfileController());
 
-        availableCourses.assignAll(filteredCourses.isNotEmpty ? filteredCourses : fetchedCourses);
-      }
+      final filteredCourses = fetchedCourses.where((course) {
+        final isCourseUG = profileController.isCourseUG(
+          course.id != -1 ? course.id : course.courseId,
+        );
+        return profileController.isUGUser == isCourseUG;
+      }).toList();
+
+      availableCourses.assignAll(filteredCourses);
+
+      final validIds = filteredCourses
+          .map((c) => c.id != -1 ? c.id : c.courseId)
+          .where((id) => id != -1)
+          .toSet();
+      selectedCourses.removeWhere(
+        (id) => !lockedCourses.contains(id) && !validIds.contains(id),
+      );
+      selectedCourses.refresh();
     } catch (e) {
+      availableCourses.clear();
+      availableCoursesError.value = e is AppException
+          ? e.message
+          : 'Unable to load courses. Please try again.';
       print("[SubscriptionController] Error in fetchAvailableCoursesForSheet: $e");
     } finally {
       isAvailableCoursesLoading.value = false;
@@ -220,6 +253,12 @@ class SubscriptionController extends GetxController {
       }).toList();
 
       availableStates.assignAll(data.availableStates);
+      activePlanStateIds.assignAll(
+        data.selectedStates
+            .map((e) => e.id)
+            .where((id) => id != -1)
+            .toList(),
+      );
       availableCourses.assignAll(filteredCourses);
       selectedStates.clear();
       final lockedIds = data.selectedCourses
@@ -737,13 +776,13 @@ class SubscriptionController extends GetxController {
         '[SubscriptionController] createOrderAndPay AppException: ${e.message}',
       );
       print(stackTrace);
-      clearPaymentProcessData();
+      _currentOrder = null;
       AppSnackbar.show('Error', e.message);
       return false;
     } catch (e, stackTrace) {
       print('[SubscriptionController] createOrderAndPay unexpected error: $e');
       print(stackTrace);
-      clearPaymentProcessData();
+      _currentOrder = null;
       AppSnackbar.show('Error', 'Unable to create order. $e');
       return false;
     } finally {
@@ -760,7 +799,7 @@ class SubscriptionController extends GetxController {
     }
 
     if (key.isEmpty) {
-      clearPaymentProcessData();
+      _currentOrder = null;
       AppSnackbar.show(
         'Payment Error',
         'Payment service not available. Please try later.',

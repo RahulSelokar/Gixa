@@ -440,6 +440,10 @@ Generating your AI college prediction...
         .where((e) => e.isNotEmpty)
         .toList();
 
+    if (stateSelectedCourseNames != null && cleanedStateSelected.isEmpty) {
+      return const ['Select Course'];
+    }
+
     final baseCourses = cleanedStateSelected.isNotEmpty
         ? cleanedStateSelected
         : cleanedUser;
@@ -695,13 +699,17 @@ Generating your AI college prediction...
             })
             .toList();
 
+        if (currentState.isNotEmpty && currentState != 'Select State') {
+          statewiseSelectedCourses[currentState.toLowerCase()] =
+              fetchedSelectedCourses;
+        }
         if (fetchedSelectedCourses.isNotEmpty) {
-          if (currentState.isNotEmpty && currentState != 'Select State') {
-            statewiseSelectedCourses[currentState.toLowerCase()] =
-                fetchedSelectedCourses;
-          }
           courseList.assignAll(fetchedSelectedCourses);
         }
+      } else if (responseMap.containsKey('selected_courses') &&
+          currentState.isNotEmpty &&
+          currentState != 'Select State') {
+        statewiseSelectedCourses[currentState.toLowerCase()] = <CourseModel>[];
       }
 
       // Update stateCategoryMap with the specific quotas & categories for this state/course

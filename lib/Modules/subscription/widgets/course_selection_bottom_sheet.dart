@@ -45,7 +45,11 @@ class CourseSelectionBottomSheet {
 
     // Fetch both APIs in parallel and wait for both before showing details
     Future.wait([
-      controller.fetchAvailableCoursesForSheet(forceRefresh: true),
+      controller.fetchAvailableCoursesForSheet(
+        planId: plan.id,
+        isAddonOnly: isAddonOnly,
+        forceRefresh: true,
+      ),
       controller.updateCourseSelectionPrice(plan.id),
     ]).whenComplete(() {
       isSheetLoading.value = false;
@@ -173,11 +177,54 @@ class CourseSelectionBottomSheet {
                     );
                   }
 
+                  if (controller.availableCoursesError.value.isNotEmpty) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              controller.availableCoursesError.value,
+                              textAlign: TextAlign.center,
+                              style: body(
+                                14,
+                                color: Colors.redAccent,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            ElevatedButton(
+                              onPressed: () {
+                                isSheetLoading.value = true;
+                                Future.wait([
+                                  controller.fetchAvailableCoursesForSheet(
+                                    planId: plan.id,
+                                    isAddonOnly: isAddonOnly,
+                                    forceRefresh: true,
+                                  ),
+                                  controller.updateCourseSelectionPrice(plan.id),
+                                ]).whenComplete(() {
+                                  isSheetLoading.value = false;
+                                });
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: orange,
+                                foregroundColor: Colors.white,
+                              ),
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
                   final sortedCourses = controller.availableCourses.toList();
                   if (sortedCourses.isEmpty) {
                     return Center(
                       child: Text(
-                        'No courses available',
+                        'No courses available for the selected states',
+                        textAlign: TextAlign.center,
                         style: body(
                           14,
                           color: Colors.grey.shade400,
@@ -262,14 +309,31 @@ class CourseSelectionBottomSheet {
                                   ),
                               ],
                             ),
-                            subtitle: Text(
-                              controller.lockedCourses.contains(courseId)
-                                  ? 'Included in Profile'
-                                  : 'Amount: ₹${course.amount}',
-                              style: body(
-                                13,
-                                color: Colors.grey.shade600,
-                              ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  controller.lockedCourses.contains(courseId)
+                                      ? 'Included in Profile'
+                                      : 'Amount: ₹${course.amount}',
+                                  style: body(
+                                    13,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                                if (course.availableStates.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Text(
+                                      'Available in: ${course.availableStates.join(', ')}',
+                                      style: body(
+                                        12,
+                                        color: Colors.grey.shade500,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         );
