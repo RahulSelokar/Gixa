@@ -4,7 +4,6 @@ import 'package:Gixa/common/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:Gixa/services/auth_guard.dart';
 import 'package:Gixa/routes/app_routes.dart';
 import 'dart:async';
@@ -70,6 +69,14 @@ class _HomeAlertSliderState extends State<HomeAlertSlider> {
     super.dispose();
   }
 
+  void _openNotifications() {
+    AuthGuard.checkAccess(
+      onAllowed: () {
+        Get.toNamed(AppRoutes.notifications);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const sliderGradient = LinearGradient(
@@ -119,13 +126,7 @@ class _HomeAlertSliderState extends State<HomeAlertSlider> {
                 ),
 
                 TextButton(
-                  onPressed: () {
-                    AuthGuard.checkAccess(
-                      onAllowed: () {
-                        Get.toNamed(AppRoutes.notifications);
-                      },
-                    );
-                  },
+                  onPressed: _openNotifications,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -188,39 +189,28 @@ class _HomeAlertSliderState extends State<HomeAlertSlider> {
               itemBuilder: (context, index) {
                 final item = notifications[index];
 
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () async {
-                    if (item.link.isEmpty) {
-                      return;
-                    }
-
-                    final uri = Uri.parse(item.link);
-
-                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  },
-
-                  child: Container(
-                    margin: const EdgeInsets.only(left: 16, right: 6),
-
-                    padding: const EdgeInsets.all(16),
-
+                return Padding(
+                  padding: const EdgeInsets.only(left: 16, right: 6),
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(22),
                       gradient: sliderGradient,
-
                       boxShadow: [
                         BoxShadow(
                           color: const Color(0xFFFF5B7C).withOpacity(.30),
-
                           blurRadius: 18,
-
                           offset: const Offset(0, 10),
                         ),
                       ],
                     ),
-
-                    child: Column(
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: _openNotifications,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
 
                       children: [
@@ -315,6 +305,9 @@ class _HomeAlertSliderState extends State<HomeAlertSlider> {
                         //   ],
                         // ),
                       ],
+                    ),
+                        ),
+                      ),
                     ),
                   ),
                 );

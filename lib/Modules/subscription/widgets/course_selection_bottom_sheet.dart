@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:Gixa/Modules/subscription/controller/subscription_controller.dart';
 import 'package:Gixa/Modules/subscription/model/subscription_plan.dart';
+import 'package:Gixa/Modules/subscription/model/subscription_state_model.dart';
 import 'package:Gixa/common/widgets/app_snackbar.dart';
 
 class CourseSelectionBottomSheet {
@@ -219,7 +220,17 @@ class CourseSelectionBottomSheet {
                     );
                   }
 
-                  final sortedCourses = controller.availableCourses.toList();
+                  final sortedCourses = <AvailableCourse>[];
+                  final seenCourseIds = <int>{};
+                  for (final c in [
+                    ...controller.includedCourses,
+                    ...controller.availableCourses,
+                  ]) {
+                    final cid = c.id != -1 ? c.id : c.courseId;
+                    if (cid != -1 && seenCourseIds.add(cid)) {
+                      sortedCourses.add(c);
+                    }
+                  }
                   if (sortedCourses.isEmpty) {
                     return Center(
                       child: Text(

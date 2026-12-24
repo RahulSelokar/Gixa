@@ -96,6 +96,7 @@ class SubscriptionController extends GetxController {
 
   final availableStates = <StateItem>[].obs;
   final availableCourses = <AvailableCourse>[].obs;
+  final includedCourses = <AvailableCourse>[].obs;
   final isStateLoading = false.obs;
 
   final addonSpecialtyCourses = <SpecialtyAddonCourse>[].obs;
@@ -217,7 +218,9 @@ class SubscriptionController extends GetxController {
     purchasedCourseNames.clear();
     addonSpecialtyCourses.clear();
     availableCourses.clear();
+    includedCourses.clear();
     availableStates.clear();
+    activePlanStateIds.clear();
     selectedCourses.clear();
     lockedCourses.clear();
     selectedStates.clear();
@@ -261,22 +264,62 @@ class SubscriptionController extends GetxController {
       );
       availableCourses.assignAll(filteredCourses);
       selectedStates.clear();
-      final lockedIds = data.selectedCourses
-          .map((e) => e.id != -1 ? e.id : e.courseId)
-          .where((id) => id != -1)
-          .toList();
+      final lockedCourseItems = <AvailableCourse>[];
+      final lockedIds = <int>[];
+      for (final c in data.selectedCourses) {
+        final id = c.id != -1 ? c.id : c.courseId;
+        if (id != -1 && !lockedIds.contains(id)) {
+          lockedIds.add(id);
+          lockedCourseItems.add(c);
+        }
+      }
 
-      final profileCourse = profileController.profile.value?.course?.trim().toUpperCase();
+      final rawProfileCourse = profileController.profile.value?.course?.trim() ?? '';
+      final profileCourse = rawProfileCourse.toUpperCase();
+      if (rawProfileCourse.isNotEmpty &&
+          !lockedCourseItems.any(
+            (c) => c.courseName.trim().toUpperCase() == profileCourse,
+          )) {
+        final matched = data.availableCourses.firstWhereOrNull(
+          (c) => c.courseName.trim().toUpperCase() == profileCourse,
+        );
+        if (matched != null) {
+          final id = matched.id != -1 ? matched.id : matched.courseId;
+          if (id != -1 && !lockedIds.contains(id)) {
+            lockedIds.add(id);
+            lockedCourseItems.add(matched);
+          }
+        } else {
+          final fallbackId = profileController.selectedCourseId.value ??
+              profileController.profile.value?.courseId ??
+              -1;
+          if (fallbackId != -1 && !lockedIds.contains(fallbackId)) {
+            lockedIds.add(fallbackId);
+            lockedCourseItems.add(
+              AvailableCourse(
+                courseId: fallbackId,
+                id: fallbackId,
+                courseName: rawProfileCourse,
+                courseCode: rawProfileCourse,
+                amount: 0.0,
+              ),
+            );
+          }
+        }
+      }
+
       if (profileCourse == 'MBBS') {
         final bdsCourse = filteredCourses.firstWhereOrNull((c) => c.courseName.toUpperCase() == 'BDS');
         if (bdsCourse != null) {
           final bdsId = bdsCourse.id != -1 ? bdsCourse.id : bdsCourse.courseId;
           if (bdsId != -1 && !lockedIds.contains(bdsId)) {
             lockedIds.add(bdsId);
+            lockedCourseItems.add(bdsCourse);
           }
         }
       }
 
+      includedCourses.assignAll(lockedCourseItems);
       lockedCourses.assignAll(lockedIds);
       selectedCourses.assignAll(lockedIds);
       purchasedCourseNames.assignAll(data.selectedCourses.map((e) => e.courseName).toList());

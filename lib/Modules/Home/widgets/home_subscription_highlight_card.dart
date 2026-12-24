@@ -149,7 +149,10 @@ class _SubscriptionPopupCardState extends State<SubscriptionPopupCard> {
   Widget _buildTopBar(bool isDark) {
     return Row(
       children: [
-        _pill('SUBSCRIPTION PLANS', isDark),
+        GestureDetector(
+          onTap: widget.onSubscribe,
+          child: _pill('SUBSCRIPTION PLANS', isDark),
+        ),
         const Spacer(),
         _circleBtn(Icons.close_rounded, () => Get.back(), isDark),
       ],

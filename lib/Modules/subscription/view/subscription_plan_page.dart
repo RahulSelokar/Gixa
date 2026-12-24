@@ -73,6 +73,8 @@ class _SubscriptionPageState extends State<SubscriptionPage>
   final controller = Get.find<SubscriptionController>();
   final historyController = Get.find<SubscriptionHistoryController>();
   final Map<int, TextEditingController> _couponControllers = {};
+  final ScrollController _scrollController = ScrollController();
+  final Map<int, GlobalKey> _planKeys = {};
 
   // Reactive selected plan
   final RxInt selectedPlanId = RxInt(-1);
@@ -124,8 +126,47 @@ class _SubscriptionPageState extends State<SubscriptionPage>
   void dispose() {
     controller.onPaymentReset = null;
     _heroAnimCtrl.dispose();
+    _scrollController.dispose();
     for (final c in _couponControllers.values) c.dispose();
     super.dispose();
+  }
+
+  GlobalKey _planKeyFor(int planId) =>
+      _planKeys.putIfAbsent(planId, () => GlobalKey());
+
+  Future<void> _scrollToPlan(int planId) async {
+    final directContext = _planKeys[planId]?.currentContext;
+    if (directContext != null) {
+      await Scrollable.ensureVisible(
+        directContext,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeOutCubic,
+        alignment: 0.1,
+      );
+      return;
+    }
+
+    if (!_scrollController.hasClients) return;
+    final index = controller.plans.indexWhere((p) => p.id == planId);
+    final estimatedOffset = index <= 0
+        ? 0.0
+        : (index * 240.0).clamp(0.0, _scrollController.position.maxScrollExtent);
+
+    await _scrollController.animateTo(
+      estimatedOffset,
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOutCubic,
+    );
+
+    final mountedContext = _planKeys[planId]?.currentContext;
+    if (mountedContext != null && mounted) {
+      await Scrollable.ensureVisible(
+        mountedContext,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+        alignment: 0.1,
+      );
+    }
   }
 
   TextEditingController _couponControllerFor(int planId) =>
@@ -168,6 +209,7 @@ class _SubscriptionPageState extends State<SubscriptionPage>
         return Stack(
           children: [
             CustomScrollView(
+              controller: _scrollController,
               slivers: [
                 // Hero
                 SliverToBoxAdapter(
@@ -189,7 +231,7 @@ class _SubscriptionPageState extends State<SubscriptionPage>
 
                       Widget card = Obx(
                         () => _PlanCard(
-                          key: ValueKey(plan.id),
+                          key: _planKeyFor(plan.id),
                           plan: plan,
                           isSelected: selectedPlanId.value == plan.id,
                           isPurchased: historyController.isPlanActive(plan.id),
@@ -519,7 +561,13 @@ class _SubscriptionPageState extends State<SubscriptionPage>
                         onTap: () {
                           Get.back();
                           if (req.requiredBasePlan != null) {
-                            selectedPlanId.value = req.requiredBasePlan!.id;
+                            final basePlanId = req.requiredBasePlan!.id;
+                            selectedPlanId.value = basePlanId;
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) {
+                                _scrollToPlan(basePlanId);
+                              }
+                            });
                           }
                         },
                         child: Container(
