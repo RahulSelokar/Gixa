@@ -721,21 +721,20 @@ class _PredictionViewState extends State<PredictionView>
       }),
       SizedBox(height: 10),
       Obx(() {
-        /// 🔥 PRINT STATES COUNT
-        print("📍 Total States: ${controller.stateList.length}");
-
-        /// 🔥 PRINT ALL STATES
-        print("📍 States List:");
-        for (var s in controller.stateList) {
-          print("➡️ ${s.name}");
-        }
+        final selectedState = controller.selectedState.value;
+        final states = controller.stateList.map((e) => e.name).toList();
 
         return _aiDropdown(
           // label: "state".tr,
           label: 'Secondary State'.tr,
           icon: Icons.map_outlined,
-          value: controller.selectedState.value,
-          items: ['Select State', ...controller.stateList.map((e) => e.name)],
+          value: selectedState,
+          items: [
+            'Select State',
+            // Show the student's own state while the list is loading
+            if (states.isEmpty && selectedState.isNotEmpty) selectedState,
+            ...states,
+          ],
           itemLabelBuilder: (val) =>
               val == 'Select State' ? 'Select State' : _formatStateLabel(val),
           enabled: true,
@@ -753,7 +752,12 @@ class _PredictionViewState extends State<PredictionView>
           label: "category".tr,
           icon: Icons.group_outlined,
           value: controller.selectedCategory.value,
-          items: controller.categoryList.map((e) => e.name).toList(),
+          items: [
+            if (controller.categoryList.isEmpty &&
+                controller.selectedCategory.value.isNotEmpty)
+              controller.selectedCategory.value,
+            ...controller.categoryList.map((e) => e.name),
+          ],
           enabled: false,
           suffixIcon: Icons.lock_outline_rounded,
           itemLabelBuilder: (item) =>
@@ -1080,15 +1084,16 @@ class _PredictionViewState extends State<PredictionView>
         const SizedBox(height: 14),
 
         Obx(() {
-          final quotaItems = controller.availableQuotasForSelectedState;
+          final quotaItems = controller.quotaOptions;
           // Add a placeholder for 'Select Quota' if nothing is selected
-          final showHint = controller.selectedQuota.value.trim().isEmpty;
+          final showHint = !quotaItems.contains(controller.selectedQuota.value);
           final dropdownItems = [if (showHint) 'Select Quota', ...quotaItems];
           return _aiDropdown(
             label: "Select Quota".tr,
             icon: Icons.account_balance_outlined,
             value: showHint ? 'Select Quota' : controller.selectedQuota.value,
             items: dropdownItems,
+            helperText: controller.quotaMessage,
             onChanged: (String? v) {
               if (v == null || v == 'Select Quota') {
                 controller.selectedQuota.value = '';

@@ -162,9 +162,8 @@ class ProfileController extends GetxController {
       return null;
     }
 
-    await subscriptionHistoryController.ensureLoaded(
-      forceRefresh: forceRefreshSubscription,
-    );
+    // The plan check above has just fetched the history, so reuse that response.
+    await subscriptionHistoryController.ensureLoaded();
 
     for (final item in subscriptionHistoryController.historyList) {
       if (item.isActive) {
@@ -297,6 +296,30 @@ class ProfileController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  /// Refreshes only the profile. [fetchProfile] also waits for the FCM token,
+  /// plans and subscription history, which a page showing the profile does not
+  /// need.
+  Future<void> refreshProfileOnly() async {
+    if (isLoading.value || isEditMode.value) return;
+    if (!await TokenService.hasValidToken()) return;
+
+    final userId = profile.value?.user.id;
+    final result = await ProfileService.getProfile(
+      showGlobalNetworkError: false,
+      forceRefresh: true,
+    );
+
+    // The student logged out or started editing while this was loading.
+    if (profile.value?.user.id != userId || isEditMode.value) return;
+
+    profile.value = result;
+    _box.write('user_id', result.user.id);
+    await ensureMasterMappings();
+    _fillControllers(result);
+    progressController.updateProfile(result);
+    progressController.update();
   }
 
   /// Like [fetchProfile] but does NOT check the [isLoading] guard.
@@ -760,6 +783,9 @@ class ProfileController extends GetxController {
       // Keep profile loading working even if token sync fails.
     }
   }
+
+  /// Loads the master lists that tell UG courses from PG courses.
+  Future<void> ensureMasterMappings() => _ensureMasterMappingsLoaded();
 
   Future<void> _ensureMasterMappingsLoaded() async {
     if (_stateIdByName.isNotEmpty &&

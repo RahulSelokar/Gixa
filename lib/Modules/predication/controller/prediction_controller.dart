@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:Gixa/Modules/Profile/controllers/profile_controller.dart';
@@ -173,6 +174,63 @@ class PredictionController extends GetxController {
     }).toList();
   }
 
+  bool get hasSelectedCourse {
+    final course = selectedCourse.value.trim();
+    return course.isNotEmpty && course != 'Select Course';
+  }
+
+  /// Quotas depend on all three selections, so they are valid only for these.
+  String get _quotaScope => [
+    effectiveState,
+    selectedCourse.value,
+    selectedSpecialty.value,
+  ].map((value) => value.trim().toLowerCase()).join('|');
+
+  bool get _isQuotaLoaded => _loadedQuotaScope.value == _quotaScope;
+
+  /// Quotas for the selected state and course. Empty until they are loaded.
+  List<String> get quotaOptions => hasSelectedCourse && _isQuotaLoaded
+      ? availableQuotasForSelectedState
+      : const <String>[];
+
+  /// Says why there is no quota to choose. Null when there is one.
+  String? get quotaMessage {
+    final state = effectiveState.trim().toUpperCase();
+    final primaryState =
+        (profileController.profile.value?.state ?? '').trim().toUpperCase();
+
+    return quotaMessageFor(
+      hasCourse: hasSelectedCourse,
+      isLoaded: _isQuotaLoaded,
+      isLoading: isQuotaLoading.value,
+      hasQuotas: quotaOptions.isNotEmpty,
+      isOtherState:
+          primaryState.isNotEmpty &&
+          state != primaryState &&
+          state != 'MCC' &&
+          state != 'AACCC',
+    );
+  }
+
+  static String? quotaMessageFor({
+    required bool hasCourse,
+    required bool isLoaded,
+    required bool isLoading,
+    required bool hasQuotas,
+    required bool isOtherState,
+  }) {
+    if (!hasCourse) return 'Select a course to see its quotas';
+    if (!isLoaded) {
+      return isLoading
+          ? 'Loading quotas...'
+          : 'Could not load quotas. Pull down to refresh.';
+    }
+    if (hasQuotas) return null;
+    return isOtherState
+        ? 'No quota available for students from other states'
+        : 'No quota available for this course';
+  }
+
   Future<void> startChatBot() async {
     messages.clear();
 
@@ -232,9 +290,21 @@ Let's find best colleges for you 🚀
   }
 
   void askQuotaQuestion() {
+    if (!hasSelectedCourse) {
+      // The course is not offered in the selected state.
+      askCourseQuestion();
+      return;
+    }
+
+    final message = quotaMessage;
+    if (message != null) {
+      addBotMessage(message);
+      return;
+    }
+
     addBotMessage(
       "Select quota preference",
-      options: availableQuotasForSelectedState,
+      options: quotaOptions,
       key: "quota",
     );
   }
@@ -255,9 +325,7 @@ Let's find best colleges for you 🚀
 
     /// STATE
     if (key == "state") {
-      selectedState.value = answer;
-
-      updateCategoriesByState(answer);
+      onStateChanged(answer);
 
       askInstituteQuestion();
     }
@@ -279,6 +347,7 @@ Let's find best colleges for you 🚀
     else if (key == "course") {
       selectedCourse.value = answer;
 
+      await loadStatewiseCategories();
       askQuotaQuestion();
     }
     /// QUOTA
@@ -329,6 +398,7 @@ Generating your AI college prediction...
   var errorMessage = ''.obs;
   var courseError = ''.obs;
   Future<void>? _bootstrapFuture;
+  int? _loadedUserId;
 
   /// =========================
   /// PROFILE DATA
@@ -370,6 +440,8 @@ Generating your AI college prediction...
 
   var selectedYear = RxnInt();
   var selectedQuota = "".obs;
+  final isQuotaLoading = false.obs;
+  final _loadedQuotaScope = "".obs;
 
   var stateCategoryMap = <String, StateCategoryModel>{}.obs;
   var horizontalCategoryList = <String>[].obs;
@@ -585,29 +657,47 @@ Generating your AI college prediction...
 
   int _stateCategoriesRequestId = 0;
 
+  /// Finds a course's id by its name. Never falls back to another course's id,
+  /// because that would load the wrong quotas.
+  int? _courseIdFor(String courseName) {
+    final target = courseName.trim().toLowerCase();
+    final course = [
+      ...currentAvailableCourses,
+      ...profileController.ugCourseList,
+      ...profileController.pgCourseList,
+    ].firstWhereOrNull((c) => c.name.trim().toLowerCase() == target);
+    if (course != null) return course.id;
+
+    final profile = profileController.profile.value;
+    final profileCourse = profile?.predictionCourseSpecialties
+        ?.firstWhereOrNull((c) => c.courseName.trim().toLowerCase() == target);
+    if (profileCourse != null) return profileCourse.courseId;
+
+    return profile?.course?.trim().toLowerCase() == target
+        ? profile?.courseId
+        : null;
+  }
+
+  /// Loads the state list and the quotas for the selected state and course.
+  /// The requests start at once, but [applyAfter] must finish before their
+  /// results are used.
   Future<void> loadStatewiseCategories({
     bool showGlobalNetworkError = false,
     bool forceRefresh = false,
+    Future<void>? applyAfter,
   }) async {
     final requestId = ++_stateCategoriesRequestId;
+    final userId = _loadedUserId;
+    final scope = _quotaScope;
+    isQuotaLoading.value = true;
     try {
-      // 1. Ensure stateList is populated (refresh when forced or empty)
-      if (forceRefresh || stateList.isEmpty) {
-        final allStatesResponse = await StateCategoryApiService.getStateCategories(
-          showGlobalNetworkError: false,
-          forceRefresh: forceRefresh,
-        );
-        final List<StateCategoryModel> allStatesData =
-            allStatesResponse['categories'] ?? [];
-        if (allStatesData.isNotEmpty) {
-          stateList.value = allStatesData
-              .map((e) => StateModel(id: 0, name: e.state))
-              .toList();
-          for (var item in allStatesData) {
-            stateCategoryMap[item.state] = item;
-          }
-        }
-      }
+      // 1. Request ALL states (refresh when forced or empty)
+      final allStatesRequest = forceRefresh || stateList.isEmpty
+          ? StateCategoryApiService.getStateCategories(
+              showGlobalNetworkError: false,
+              forceRefresh: forceRefresh,
+            )
+          : null;
 
       // 2. Fetch specific quotas & categories for selected state, course and specialty
       final selectedCourseName = selectedCourse.value;
@@ -618,12 +708,7 @@ Generating your AI college prediction...
         final course = currentAvailableCourses.firstWhereOrNull(
           (c) => c.name.trim().toLowerCase() == selectedCourseName.trim().toLowerCase(),
         );
-        courseId = course?.id ??
-            profileController.selectedCourseId.value ??
-            profileController.profile.value?.courseId ??
-            profileController.profile.value?.predictionCourseSpecialties?.firstWhereOrNull(
-              (c) => c.courseName.trim().toLowerCase() == selectedCourseName.trim().toLowerCase(),
-            )?.courseId;
+        courseId = _courseIdFor(selectedCourseName);
 
         specialtyId = selectedSpecialtyId.value;
         if (specialtyId == null &&
@@ -652,13 +737,36 @@ Generating your AI college prediction...
         statesParam = [currentState];
       }
 
-      final responseMap = await StateCategoryApiService.getStateCategories(
+      final selectionRequest = StateCategoryApiService.getStateCategories(
         states: statesParam,
         courseId: courseId,
         specialtyId: specialtyId,
         showGlobalNetworkError: showGlobalNetworkError,
         forceRefresh: forceRefresh,
       );
+
+      if (applyAfter != null) await applyAfter;
+
+      if (allStatesRequest != null) {
+        final List<StateCategoryModel> allStatesData =
+            (await allStatesRequest)['categories'] ?? [];
+        // Skip it if another student has logged in since the request started
+        if (allStatesData.isNotEmpty && userId == _loadedUserId) {
+          stateList.value = allStatesData
+              .map((e) => StateModel(id: 0, name: e.state))
+              .toList();
+          for (final item in allStatesData) {
+            // The selected state has its own entry for the selected course
+            if (item.state.toLowerCase() == effectiveState.trim().toLowerCase()) {
+              stateCategoryMap.putIfAbsent(item.state, () => item);
+            } else {
+              stateCategoryMap[item.state] = item;
+            }
+          }
+        }
+      }
+
+      final responseMap = await selectionRequest;
 
       // Discard response if a newer request was dispatched while this was in-flight
       if (requestId != _stateCategoriesRequestId) {
@@ -718,12 +826,14 @@ Generating your AI college prediction...
         stateCategoryMap[item.state] = item;
       }
 
-      // Reset selected quota if it's not in the new state/course available quotas
-      final currentQuotas = availableQuotasForSelectedState;
-      if (selectedQuota.value.isNotEmpty &&
-          currentQuotas.isNotEmpty &&
-          !currentQuotas.contains(selectedQuota.value)) {
-        selectedQuota.value = "";
+      // An empty response means the request failed, so keep the current quota
+      if (responseMap.containsKey('categories')) {
+        _loadedQuotaScope.value = scope;
+
+        // Reset selected quota if it's not in the new state/course quotas
+        if (!availableQuotasForSelectedState.contains(selectedQuota.value)) {
+          selectedQuota.value = "";
+        }
       }
 
       final matchedState = stateList.firstWhere(
@@ -741,8 +851,17 @@ Generating your AI college prediction...
       }
       _syncInstituteTypeWithState();
       _syncCourseWithState();
+
+      // The selected state is no longer available, so the page is back on the
+      // primary state and needs that state's quotas.
+      if (hasSelectedCourse &&
+          effectiveState.trim().toLowerCase() != currentState.toLowerCase()) {
+        await loadStatewiseCategories(forceRefresh: forceRefresh);
+      }
     } catch (e) {
       print("❌ Failed to load statewise categories: $e");
+    } finally {
+      if (requestId == _stateCategoriesRequestId) isQuotaLoading.value = false;
     }
   }
 
@@ -892,20 +1011,89 @@ Generating your AI college prediction...
   Future<void> initializePredictionInputs({bool forceRefresh = false}) async {
     if (isInitializing.value && !forceRefresh) return;
 
-    isInitializing.value = true;
+    final hadProfile = profileController.profile.value != null;
+    final isNewUser =
+        _loadedUserId != null &&
+        _loadedUserId != profileController.profile.value?.user.id;
+    if (isNewUser) _clearStateData();
+
+    // Data from an earlier visit is shown at once and refreshed behind it, so
+    // only the first load blocks the page.
+    final isFirstLoad = stateList.isEmpty;
+    if (isFirstLoad) isInitializing.value = true;
+
     try {
-      await fetchUserProfile(forceRefresh: true);
-      syncWithProfile(profileController);
-      
+      if (!hadProfile) await fetchUserProfile();
+      _loadedUserId = profileController.profile.value?.user.id;
+      syncWithProfile(profileController, forceReset: isNewUser);
+
+      final profileRefresh = hadProfile
+          ? profileController.refreshProfileOnly().catchError((Object e) {
+              print("Failed to refresh profile: $e");
+            })
+          : null;
+
+      // These do not depend on each other, so they load together.
+      final lookups = Future.wait([
+        loadMasters(forceRefresh: forceRefresh),
+        _loadSubscriptionCourses(),
+      ]);
+      await loadStatewiseCategories(
+        forceRefresh: forceRefresh || !isFirstLoad,
+        applyAfter: lookups,
+      );
+      isInitializing.value = false;
+
+      if (profileRefresh != null) {
+        await profileRefresh;
+        await _applyRefreshedProfile();
+      }
+    } finally {
+      isInitializing.value = false;
+    }
+  }
+
+  /// Removes the previous student's data after a different login.
+  void _clearStateData() {
+    _stateCategoriesRequestId++;
+    _loadedUserId = null;
+    _loadedQuotaScope.value = "";
+    isQuotaLoading.value = false;
+    stateList.clear();
+    stateCategoryMap.clear();
+    statewiseSelectedCourses.clear();
+    categoryList.clear();
+    horizontalCategoryList.clear();
+    courseList.clear();
+  }
+
+  Future<void> _loadSubscriptionCourses() async {
+    try {
+      await profileController.ensureMasterMappings();
       final subCtrl = Get.isRegistered<SubscriptionController>()
           ? Get.find<SubscriptionController>()
           : Get.put(SubscriptionController());
       await subCtrl.loadStates();
-      
-      await loadMasters(forceRefresh: forceRefresh);
+    } catch (e) {
+      print("Failed to load subscription courses: $e");
+    }
+  }
+
+  /// Shows profile changes made elsewhere, such as in Admin, without undoing
+  /// what the student has already picked on this page.
+  Future<void> _applyRefreshedProfile() async {
+    if (profileController.profile.value?.user.id != _loadedUserId) return;
+
+    final previousScope = _quotaScope;
+    final gender = selectedGender.value;
+    final reservations = selectedHorizontals.toList();
+
+    syncWithProfile(profileController);
+    selectedGender.value = gender;
+    selectedHorizontals.assignAll(reservations);
+
+    if (_quotaScope != previousScope) {
       await loadStatewiseCategories(forceRefresh: true);
-    } finally {
-      isInitializing.value = false;
     }
   }
 
@@ -914,16 +1102,19 @@ Generating your AI college prediction...
   }
 
   // FETCH USER PROFILE
-  Future<void> fetchUserProfile({
-    bool showGlobalNetworkError = false,
-    bool forceRefresh = false,
-  }) async {
+  Future<void> fetchUserProfile() async {
+    final received = Completer<void>();
+    final worker = ever(profileController.profile, (profile) {
+      if (profile != null && !received.isCompleted) received.complete();
+    });
+
     try {
       isProfileLoading.value = true;
       errorMessage.value = '';
 
-      await profileController.ensureLoaded(force: forceRefresh);
-      syncWithProfile(profileController);
+      // ensureLoaded also waits for plans and history, which this page does not
+      // need, so continue as soon as the profile itself arrives.
+      await Future.any([received.future, profileController.ensureLoaded()]);
     } on AppException catch (e) {
       errorMessage.value = e.message;
       AppSnackbar.show("Error", e.message);
@@ -931,6 +1122,7 @@ Generating your AI college prediction...
       errorMessage.value = "Failed to load profile";
       AppSnackbar.show("Error", "Unable to fetch profile");
     } finally {
+      worker.dispose();
       isProfileLoading.value = false;
     }
   }
@@ -982,8 +1174,9 @@ Generating your AI college prediction...
       isValid = false;
     }
 
-    if (selectedQuota.value.trim().isEmpty) {
-      AppSnackbar.show("Error", "Please select quota");
+    final quotaProblem = quotaMessage;
+    if (quotaProblem != null || selectedQuota.value.trim().isEmpty) {
+      AppSnackbar.show("Error", quotaProblem ?? "Please select quota");
       isValid = false;
     }
 
@@ -1140,7 +1333,7 @@ Generating your AI college prediction...
       );
 
       /// State dropdown should come from statewise-availability only.
-      categoryList.value = data['categories'];
+      if (categoryList.isEmpty) categoryList.value = data['categories'];
 
       /// Courses dropdown should come from backend masters based on user profile.
       List<CourseModel> fetchedCourses = [];
@@ -1163,9 +1356,6 @@ Generating your AI college prediction...
       print("  - Is UG User: ${profileController.isUGUser}");
       print("  - Fetched UG Master Courses count: ${fetchedCourses.length}");
       print("  - Fetched UG Master Courses list: ${fetchedCourses.map((e) => e.name).toList()}");
-
-      /// Keep profile-selected course when valid for the active state.
-      _syncCourseWithState();
     } on AppException catch (e) {
       AppSnackbar.show("Error", e.message);
     } catch (e) {
